@@ -1,0 +1,96 @@
+export const LEVELS = [
+  {
+    level: 1,
+    id: 'acemi',
+    titleAr: 'مبتدئ إسطنبول',
+    titleTr: 'Acemi Gezgin',
+    minXp: 0,
+    maxXp: 100,
+    icon: '🌱',
+    color: '#34d399',
+    badgeClass: 'badge-level-1',
+    descriptionAr: 'خطوتك الأولى في استكشاف إسطنبول، شارك أول موقع لتصبح مكتشفاً!',
+    descriptionTr: 'Istanbul keşfinde ilk adımın! İlk mekanını paylaş ve yüksel.',
+    perksAr: ['إمكانية التصفح وإضافة الأماكن البسيطة', 'التعليق والتصويت على المشاركات'],
+    perksTr: ['Temel mekan paylaşımı ve arama', 'Yorum yapma ve oy verme']
+  },
+  {
+    level: 2,
+    id: 'kesfedici',
+    titleAr: 'مكتشف المدينة',
+    titleTr: 'Şehir Keşfedici',
+    minXp: 100,
+    maxXp: 300,
+    icon: '🔍',
+    color: '#3b82f6',
+    badgeClass: 'badge-level-2',
+    descriptionAr: 'بدأت تكتشف خبايا المدينة وتشارك أماكن مميزة مع أقرانك.',
+    descriptionTr: 'Şehrin gizli köşelerini keşfetmeye ve paylaşmaya başladın.',
+    perksAr: ['إضافة كروت نصائح المغتربين', 'إضافة حتى 5 صور لكل مكان', 'شارة زرقاء مميزة'],
+    perksTr: ['Gurbetçi ipuçları ekleme', 'Mekan başına 5 resim yükleme', 'Mavi rozet']
+  },
+  {
+    level: 3,
+    id: 'rehber',
+    titleAr: 'مرشد الأحياء',
+    titleTr: 'Mahalle Rehberi',
+    minXp: 300,
+    maxXp: 600,
+    icon: '🗺️',
+    color: '#8b5cf6',
+    badgeClass: 'badge-level-3',
+    descriptionAr: 'أصبحت خبيراً بحيك وتوجه المغتربين الجدد لنصائحك!',
+    descriptionTr: 'Mahalleni çok iyi tanıyorsun, yeni gelenler senin tavsiyelerine güveniyor!',
+    perksAr: ['تثبيت نصائح سريعة للأحياء', 'الإجابة على استفسارات الإقامة', 'إطار بنفسجي جذاب'],
+    perksTr: ['Mahalle ipuçlarını öne çıkarma', 'İkamet sorularını yanıtlama', 'Mor profil çerçevesi']
+  },
+  {
+    level: 4,
+    id: 'eksper',
+    titleAr: 'خبير إسطنبول',
+    titleTr: 'İstanbul Eksperi',
+    minXp: 600,
+    maxXp: 1000,
+    icon: '🎓',
+    color: '#f59e0b',
+    badgeClass: 'badge-level-4',
+    descriptionAr: 'مرجع موثوق في شوارع إسطنبول، المواصلات، وأفضل المطاعم.',
+    descriptionTr: 'İstanbul sokakları, ulaşımı ve lezzetleri konusunda güvenilir rehber.',
+    perksAr: ['شارة ذهبية ملكية', 'أولوية الظهور في نتائج البحث', 'إمكانية توثيق الأماكن'],
+    perksTr: ['Kraliyet altın rozeti', 'Aramalarda öncelik', 'Mekan doğrulama yetkisi']
+  },
+  {
+    level: 5,
+    id: 'usta',
+    titleAr: 'عميد المغامرين (Usta)',
+    titleTr: 'Usta Gezgin',
+    minXp: 1000,
+    maxXp: 9999,
+    icon: '🏆',
+    color: '#ec4899',
+    badgeClass: 'badge-level-5',
+    descriptionAr: 'أسطورة المجتمع العربي في إسطنبول! مساهماتك أضاءت طريق الآلاف.',
+    descriptionTr: 'Topluluğun efsane ismi! Paylaşımların binlerce kişiye yol gösterdi.',
+    perksAr: ['تاج ذهبي متلألئ في جميع التعليقات', 'إمكانيات الإشراف على المحتوى', 'إظهار أماكنك في الهيدر الرئيسي'],
+    perksTr: ['Tüm yorumlarda taç simgesi', 'İçerik moderasyonu', 'Ana sayfada öne çıkarılma']
+  }
+];
+
+export const getLevelInfo = (xp) => {
+  for (let i = LEVELS.length - 1; i >= 0; i--) {
+    if (xp >= LEVELS[i].minXp) {
+      const currentLevel = LEVELS[i];
+      const nextLevel = LEVELS[i + 1] || null;
+      const progress = nextLevel
+        ? Math.min(100, Math.round(((xp - currentLevel.minXp) / (nextLevel.minXp - currentLevel.minXp)) * 100))
+        : 100;
+      return {
+        ...currentLevel,
+        nextLevel,
+        progress,
+        xpToNext: nextLevel ? nextLevel.minXp - xp : 0
+      };
+    }
+  }
+  return { ...LEVELS[0], nextLevel: LEVELS[1], progress: 0, xpToNext: 100 };
+};

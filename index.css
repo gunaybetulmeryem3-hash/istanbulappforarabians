@@ -1,0 +1,394 @@
+import React, { useState, useEffect } from 'react';
+import Navbar from './components/Navbar';
+import HeroHeader from './components/HeroHeader';
+import PlaceCard from './components/PlaceCard';
+import PlaceDetailModal from './components/PlaceDetailModal';
+import NewPostModal from './components/NewPostModal';
+import UserProfileModal from './components/UserProfileModal';
+import LevelInfoModal from './components/LevelInfoModal';
+import Leaderboard from './components/Leaderboard';
+import LevelBadge from './components/LevelBadge';
+import { getLevelInfo } from './data/levelsData';
+import { INITIAL_POSTS, DISTRICTS, CATEGORIES } from './data/mockData';
+import { Sparkles, MapPin, Filter, Trophy, Bookmark, PlusCircle, CheckCircle, RefreshCw } from 'lucide-react';
+
+export default function App() {
+  const [posts, setPosts] = useState(() => {
+    const saved = localStorage.getItem('dalil_posts');
+    return saved ? JSON.parse(saved) : INITIAL_POSTS;
+  });
+
+  const [currentUser, setCurrentUser] = useState(() => {
+    const saved = localStorage.getItem('dalil_user');
+    return saved ? JSON.parse(saved) : {
+      id: 'current-user-1',
+      name: 'عمر الخالد',
+      avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=200&q=80',
+      xp: 85 // Starts at 85 XP (Acemi Gezgin, needs 15 XP to level up to 100 XP!)
+    };
+  });
+
+  const [bookmarks, setBookmarks] = useState(() => {
+    const saved = localStorage.getItem('dalil_bookmarks');
+    return saved ? JSON.parse(saved) : [];
+  });
+
+  // Filter States
+  const [selectedDistrict, setSelectedDistrict] = useState('all');
+  const [selectedCategory, setSelectedCategory] = useState('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [activeTab, setActiveTab] = useState('feed'); // 'feed' or 'bookmarks'
+
+  // Modal States
+  const [selectedPost, setSelectedPost] = useState(null);
+  const [isNewPostOpen, setIsNewPostOpen] = useState(false);
+  const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const [isLevelInfoOpen, setIsLevelInfoOpen] = useState(false);
+
+  // Toast Notification State
+  const [toastMessage, setToastMessage] = useState(null);
+
+  // Save state to LocalStorage
+  useEffect(() => {
+    localStorage.setItem('dalil_posts', JSON.stringify(posts));
+  }, [posts]);
+
+  useEffect(() => {
+    localStorage.setItem('dalil_user', JSON.stringify(currentUser));
+  }, [currentUser]);
+
+  useEffect(() => {
+    localStorage.setItem('dalil_bookmarks', JSON.stringify(bookmarks));
+  }, [bookmarks]);
+
+  // Show XP Toast
+  const triggerXpToast = (message, xpEarned) => {
+    setToastMessage({ message, xpEarned });
+    setTimeout(() => {
+      setToastMessage(null);
+    }, 4000);
+  };
+
+  // Add XP to current user
+  const addXp = (amount, reason) => {
+    const prevLevel = getLevelInfo(currentUser.xp);
+    const newXp = currentUser.xp + amount;
+    const newLevel = getLevelInfo(newXp);
+
+    setCurrentUser(prev => ({ ...prev, xp: newXp }));
+
+    if (newLevel.level > prevLevel.level) {
+      triggerXpToast(`🎉 مبروك! ارتفعت إلى رتبة: "${newLevel.titleAr}" (+${amount} XP)`, amount);
+    } else {
+      triggerXpToast(`✨ حصلت على +${amount} XP من أجل: ${reason}`, amount);
+    }
+  };
+
+  // Handle New Post Submission
+  const handleCreatePost = (newPostData) => {
+    const postObj = {
+      ...newPostData,
+      id: 'post-' + Date.now(),
+      upvotes: 1,
+      downvotes: 0,
+      hasVoted: true,
+      commentsCount: 0,
+      comments: [],
+      createdAt: 'الآن',
+      author: {
+        id: currentUser.id,
+        name: currentUser.name,
+        avatar: currentUser.avatar,
+        xp: currentUser.xp + 50
+      }
+    };
+
+    setPosts([postObj, ...posts]);
+    addXp(50, 'مشاركة موقع جديد في إسطنبول');
+  };
+
+  // Handle Voting
+  const handleVote = (postId, isVoted) => {
+    setPosts(prev => prev.map(p => {
+      if (p.id === postId) {
+        return {
+          ...p,
+          hasVoted: isVoted,
+          upvotes: isVoted ? p.upvotes + 1 : p.upvotes - 1
+        };
+      }
+      return p;
+    }));
+
+    if (isVoted) {
+      addXp(10, 'التصويت لمشاركة مفيدة');
+    }
+  };
+
+  // Handle Bookmark Toggle
+  const handleBookmark = (postId) => {
+    setBookmarks(prev => 
+      prev.includes(postId) ? prev.filter(id => id !== postId) : [...prev, postId]
+    );
+  };
+
+  // Handle Add Comment
+  const handleAddComment = (postId, newComment) => {
+    setPosts(prev => prev.map(p => {
+      if (p.id === postId) {
+        const updatedComments = [newComment, ...(p.comments || [])];
+        return {
+          ...p,
+          comments: updatedComments,
+          commentsCount: updatedComments.length
+        };
+      }
+      return p;
+    }));
+
+    if (selectedPost && selectedPost.id === postId) {
+      setSelectedPost(prev => ({
+        ...prev,
+        comments: [newComment, ...(prev.comments || [])],
+        commentsCount: (prev.commentsCount || 0) + 1
+      }));
+    }
+
+    addXp(5, 'كتابة تعليق وتجربة نافعة');
+  };
+
+  // Filter Logic
+  const filteredPosts = posts.filter(post => {
+    // Tab filter
+    if (activeTab === 'bookmarks' && !bookmarks.includes(post.id)) {
+      return false;
+    }
+
+    // District Filter
+    if (selectedDistrict !== 'all' && post.district !== selectedDistrict) {
+      return false;
+    }
+
+    // Category Filter
+    if (selectedCategory !== 'all' && post.category !== selectedCategory) {
+      return false;
+    }
+
+    // Search Query
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      const matchTitle = (post.titleAr || '').toLowerCase().includes(q) || (post.titleTr || '').toLowerCase().includes(q);
+      const matchDesc = (post.descriptionAr || '').toLowerCase().includes(q);
+      const matchTags = (post.tagsAr || []).some(t => t.toLowerCase().includes(q));
+      const matchDistrict = (post.district || '').toLowerCase().includes(q);
+
+      return matchTitle || matchDesc || matchTags || matchDistrict;
+    }
+
+    return true;
+  });
+
+  return (
+    <div className="min-h-screen">
+      
+      {/* Top Navbar */}
+      <Navbar
+        searchQuery={searchQuery}
+        setSearchQuery={setSearchQuery}
+        userXp={currentUser.xp}
+        onOpenNewPost={() => setIsNewPostOpen(true)}
+        onOpenProfile={() => setIsProfileOpen(true)}
+        onOpenLevelInfo={() => setIsLevelInfoOpen(true)}
+      />
+
+      {/* Main Container */}
+      <main className="app-container">
+        
+        {/* Hero Header */}
+        <HeroHeader 
+          totalPosts={posts.length} 
+          onOpenNewPost={() => setIsNewPostOpen(true)}
+          onOpenLevelInfo={() => setIsLevelInfoOpen(true)}
+        />
+
+        {/* Filters & Tabs Bar */}
+        <div style={{ marginBottom: '2rem', display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+          
+          {/* Top Bar: Feed vs Bookmarks + District Selector */}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '1rem' }}>
+            
+            {/* View Tabs */}
+            <div style={{ display: 'flex', background: 'rgba(255,255,255,0.05)', padding: '4px', borderRadius: 'var(--radius-full)', border: '1px solid rgba(255,255,255,0.08)' }}>
+              <button
+                className="btn-secondary"
+                onClick={() => setActiveTab('feed')}
+                style={{
+                  borderRadius: 'var(--radius-full)',
+                  border: 'none',
+                  background: activeTab === 'feed' ? 'var(--primary)' : 'transparent',
+                  color: activeTab === 'feed' ? 'white' : 'var(--text-muted)',
+                  padding: '0.45rem 1.2rem',
+                  fontSize: '0.88rem',
+                  fontWeight: 700
+                }}
+              >
+                <span>جميع الأماكن والنصائح ({posts.length})</span>
+              </button>
+
+              <button
+                className="btn-secondary"
+                onClick={() => setActiveTab('bookmarks')}
+                style={{
+                  borderRadius: 'var(--radius-full)',
+                  border: 'none',
+                  background: activeTab === 'bookmarks' ? 'var(--gold)' : 'transparent',
+                  color: activeTab === 'bookmarks' ? '#0f172a' : 'var(--text-muted)',
+                  padding: '0.45rem 1.2rem',
+                  fontSize: '0.88rem',
+                  fontWeight: 700,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.4rem'
+                }}
+              >
+                <Bookmark size={15} />
+                <span>المفضلة المحفوظة ({bookmarks.length})</span>
+              </button>
+            </div>
+
+            {/* District Dropdown Selector */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <MapPin size={18} color="var(--primary-light)" />
+              <select
+                className="form-select"
+                value={selectedDistrict}
+                onChange={(e) => setSelectedDistrict(e.target.value)}
+                style={{ borderRadius: 'var(--radius-full)', padding: '0.45rem 1rem', width: 'auto', background: 'rgba(15,23,42,0.9)' }}
+              >
+                {DISTRICTS.map(d => (
+                  <option key={d.id} value={d.id}>{d.icon} {d.nameAr}</option>
+                ))}
+              </select>
+            </div>
+
+          </div>
+
+          {/* Category Horizontal Pills Filter */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', overflowX: 'auto', paddingBottom: '0.5rem' }}>
+            {CATEGORIES.map(cat => {
+              const isActive = selectedCategory === cat.id;
+              return (
+                <button
+                  key={cat.id}
+                  onClick={() => setSelectedCategory(cat.id)}
+                  style={{
+                    background: isActive ? 'linear-gradient(135deg, #10b981, #06b6d4)' : 'rgba(255,255,255,0.04)',
+                    color: isActive ? 'white' : 'var(--text-muted)',
+                    border: isActive ? 'none' : '1px solid rgba(255,255,255,0.08)',
+                    padding: '0.45rem 1rem',
+                    borderRadius: 'var(--radius-full)',
+                    fontSize: '0.85rem',
+                    fontWeight: 700,
+                    whiteSpace: 'nowrap',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.4rem',
+                    transition: 'all 0.2s ease',
+                    boxShadow: isActive ? '0 4px 15px rgba(16,185,129,0.3)' : 'none'
+                  }}
+                >
+                  <span>{cat.icon}</span>
+                  <span>{cat.nameAr}</span>
+                </button>
+              );
+            })}
+          </div>
+
+        </div>
+
+        {/* Content Layout: 2 Columns (Main Cards Grid + Sidebar Leaderboard) */}
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 320px', gap: '2rem', alignItems: 'start' }}>
+          
+          {/* Left Column: Posts Grid */}
+          <div>
+            {filteredPosts.length > 0 ? (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '1.5rem' }}>
+                {filteredPosts.map(post => (
+                  <PlaceCard
+                    key={post.id}
+                    post={post}
+                    onVote={handleVote}
+                    onSelectPost={(p) => setSelectedPost(p)}
+                    onBookmark={handleBookmark}
+                    isBookmarked={bookmarks.includes(post.id)}
+                  />
+                ))}
+              </div>
+            ) : (
+              <div className="glass-card" style={{ padding: '3rem', textAlign: 'center' }}>
+                <div style={{ fontSize: '3rem', marginBottom: '1rem' }}>🔍</div>
+                <h3 style={{ fontSize: '1.3rem', fontWeight: 800, marginBottom: '0.5rem' }}>
+                  لم نجد أية مشاركات تطابق بحثك!
+                </h3>
+                <p style={{ color: 'var(--text-muted)', marginBottom: '1.5rem' }}>
+                  جرب تغيير التصنيف أو المنطقة، أو كن أول من يضيف هذا المكان ويكسب +50 XP!
+                </p>
+                <button className="btn-primary" onClick={() => setIsNewPostOpen(true)}>
+                  <PlusCircle size={18} />
+                  <span>أضف مشاركة الآن (+50 XP)</span>
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Right Column: Leaderboard Sidebar */}
+          <div style={{ position: 'sticky', top: '100px' }}>
+            <Leaderboard onOpenLevelInfo={() => setIsLevelInfoOpen(true)} />
+          </div>
+
+        </div>
+
+      </main>
+
+      {/* Modals */}
+      <NewPostModal
+        isOpen={isNewPostOpen}
+        onClose={() => setIsNewPostOpen(false)}
+        onSubmitPost={handleCreatePost}
+      />
+
+      <PlaceDetailModal
+        post={selectedPost}
+        onClose={() => setSelectedPost(null)}
+        onAddComment={handleAddComment}
+        onVote={handleVote}
+        currentUser={currentUser}
+      />
+
+      <UserProfileModal
+        isOpen={isProfileOpen}
+        onClose={() => setIsProfileOpen(false)}
+        user={currentUser}
+        userPosts={posts.filter(p => p.author && p.author.id === currentUser.id)}
+      />
+
+      <LevelInfoModal
+        isOpen={isLevelInfoOpen}
+        onClose={() => setIsLevelInfoOpen(false)}
+      />
+
+      {/* Gamification Level-Up Toast Popup */}
+      {toastMessage && (
+        <div className="level-up-toast">
+          <Sparkles size={24} color="var(--gold)" />
+          <div>
+            <div style={{ fontWeight: 800, fontSize: '0.95rem' }}>{toastMessage.message}</div>
+            <div style={{ fontSize: '0.78rem', opacity: 0.9 }}>تقدمك نحو رتبة إسطنبول التالية يقترب!</div>
+          </div>
+        </div>
+      )}
+
+    </div>
+  );
+}
